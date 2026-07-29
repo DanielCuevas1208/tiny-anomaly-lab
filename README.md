@@ -4,7 +4,7 @@ An explainable anomaly-detection workbench for small time-series datasets.
 
 It runs one leakage-safe experiment on bundled data and writes a reproducible
 interactive report. The lab shows feature pipelines, evaluation without leakage,
-model cards and interactive visualization.
+model cards, per-feature contributions and interactive visualization.
 
 ## Scope
 
@@ -28,8 +28,9 @@ secret or network call is needed for the demo or for the tests.
 | `data.py` | Loads the bundled CSV and validates the schema. |
 | `features.py` | Builds causal rolling and lag features. |
 | `split.py` | Splits the feature frame by time only. |
-| `models.py` | Holds the detector registry and the scorers. |
+| `models.py` | Holds the detector registry, scorers and contributions. |
 | `evaluate.py` | Computes ranking and threshold metrics. |
+| `export.py` | Writes scores and flagged rows to CSV. |
 | `model_card.py` | Renders a Markdown model card. |
 | `report.py` | Writes a self-contained Plotly HTML report. |
 | `experiment.py` | Runs one experiment from start to finish. |
@@ -37,8 +38,8 @@ secret or network call is needed for the demo or for the tests.
 
 The experiment pulls these modules into one pipeline. The data step loads the
 CSV. The feature step adds causal rows. The split step cuts by time. The model
-step fits the detector. The evaluate step scores and flags rows. The report step
-writes the artifacts.
+step fits the detector and the contribution method. The evaluate step scores
+and flags rows. The report and export steps write the artifacts.
 
 ## Leakage-safety model
 
@@ -87,21 +88,46 @@ Or call the package as a module.
 python -m tiny_anomaly_lab --output output
 ```
 
-The command writes `output/report.html` and `output/model_card.md`. Open the
-report in a web browser. No server and no network are needed.
+The command writes `output/report.html`, `output/model_card.md`,
+`output/scores.csv` and `output/flagged_rows.csv`. Open the report in a web
+browser. No server and no network are needed.
 
 ## Detectors
 
-Two detectors ship with the lab.
+Three detectors ship with the lab.
 
 - `isolation_forest` wraps the scikit-learn Isolation Forest.
 - `zscore_rule` scores the largest standardised residual.
+- `mahalanobis` scores the correlation-aware Mahalanobis distance.
 
 Pick the detector with a flag.
 
 ```bash
-tiny-anomaly-lab --detector zscore_rule --output output
+tiny-anomaly-lab --detector mahalanobis --output output
 ```
+
+## Local feature contribution
+
+Each detector can attribute its row score to the input features. The lab uses
+this in two places: a contribution panel in the report and a `top_feature`
+column in the flagged-rows CSV.
+
+- `zscore_rule`: contribution is the absolute standardised residual. The
+  largest value marks the feature that drove the score.
+- `mahalanobis`: contribution is a signed exact split of the squared distance.
+  Row contributions sum to the squared score. A negative value shows a feature
+  that offsets the distance through correlation.
+- `isolation_forest`: no additive decomposition ships with the lab. The report
+  omits the contribution panel for this detector.
+
+## CSV export
+
+Two CSV files sit next to the report.
+
+- `scores.csv` holds every feature-frame row with its score, flag and a
+  `contrib_` column per feature.
+- `flagged_rows.csv` holds the flagged evaluation rows with the raw value
+  columns, the score, the threshold and the dominant contributor.
 
 ## Configuration
 
@@ -139,6 +165,8 @@ ROC AUC: 0.7082  Average precision: 0.3970
 Flagged 9 rows in evaluation (TP=3, FP=6).
 Report: output\report.html
 Model card: output\model_card.md
+Scores: output\scores.csv
+Flagged rows: output\flagged_rows.csv
 ```
 
 This output comes from the z-score rule run.
@@ -149,11 +177,22 @@ ROC AUC: 0.7151  Average precision: 0.5175
 Flagged 4 rows in evaluation (TP=3, FP=1).
 ```
 
+This output comes from the Mahalanobis run.
+
+```text
+Detector: mahalanobis
+ROC AUC: 0.6938  Average precision: 0.4756
+Flagged 6 rows in evaluation (TP=3, FP=3).
+```
+
 A committed sample lives under `examples/sample_run/`. Open
-`examples/sample_run/report.html` to view the interactive figure.
+`examples/sample_run/report.html` to view the interactive figure. The
+`examples/sample_run_mahalanobis/` folder holds the same artifacts for the
+Mahalanobis detector, including a contribution panel and signed contributions
+in `flagged_rows.csv`.
 
 The model card records the detector, the data windows, the leakage controls, the
-metrics, the intended use and the limitations.
+metrics, the per-feature contribution method, the intended use and the limitations.
 
 ## Tests
 
@@ -170,14 +209,18 @@ ruff check .
 ```
 
 The suite covers data loading, causal features, the split, the metrics, the
-detectors, the experiment, the model card and the report.
+detectors, the per-feature contributions, the CSV export, the experiment, the
+model card and the report.
 
 ## Limitations
 
 The bundled dataset is synthetic and small. Results are illustrative. Isolation
 Forest scores shift when the random state or the scikit-learn version changes.
 Causal rolling features lag true change points by the window length. The
-detector assumes the calibration window is close to normal operation.
+detector assumes the calibration window is close to normal operation. The
+Mahalanobis covariance uses a shrinkage estimate that trades bias for stability
+on small windows, and its signed contributions can hide a feature behind a
+correlated partner.
 
 ## Project layout
 
@@ -194,10 +237,15 @@ examples/              Committed sample artifacts.
 
 Later releases stay independent of this one.
 
+Done in this release:
+
 - Add a multivariate detector beside the two current scorers.
-- Add a stream evaluation that replays rows one at a time.
-- Add local feature contribution for the z-score rule.
+- Add local feature contribution for the z-score rule and the new detector.
 - Add CSV export of the flagged rows and the scores.
+
+Still open:
+
+- Add a stream evaluation that replays rows one at a time.
 - Add a container image for a fully reproducible run.
 
 ## License
