@@ -7,7 +7,7 @@ import sys
 
 from tiny_anomaly_lab.experiment import ExperimentConfig, run_experiment
 
-DETECTORS = ("isolation_forest", "zscore_rule")
+DETECTORS = ("isolation_forest", "zscore_rule", "mahalanobis")
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -51,6 +51,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Report: {result.report_path}")
     if result.card_path:
         print(f"Model card: {result.card_path}")
+    if result.scores_csv_path:
+        print(f"Scores: {result.scores_csv_path}")
+    if result.flagged_csv_path:
+        print(f"Flagged rows: {result.flagged_csv_path}")
     return 0
 
 

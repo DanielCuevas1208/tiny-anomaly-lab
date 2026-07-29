@@ -1,8 +1,10 @@
 """Render a self-contained Plotly HTML report from an experiment run.
 
-The report contains two stacked panels:
+The report contains two or three stacked panels:
   - the value series with true anomalies marked;
-  - the anomaly score series with flagged evaluation points marked.
+  - the anomaly score series with flagged evaluation points marked;
+  - when the detector supplies per-feature contributions, a bar chart of the
+    mean absolute contribution per feature over the flagged evaluation rows.
 
 Plotly offline writes the file with no external network call.
 """
@@ -28,10 +30,22 @@ class ReportInput:
     calibration_end: str
     evaluation_start: str
     threshold: float
+    feature_columns: list[str] | None = None
+    contributions: list[list[float]] | None = None
 
 
 def _row_axis(note: str) -> list[dict]:
     return [{"text": note, "showarrow": False, "xref": "paper", "yref": "paper"}]
+
+
+def _has_useful_contributions(contributions: list[list[float]] | None) -> bool:
+    if not contributions:
+        return False
+    total = 0.0
+    for row in contributions:
+        for v in row:
+            total += abs(v)
+    return total > 0.0
 
 
 def render_report(data: ReportInput, out_path: str | Path) -> Path:
@@ -43,13 +57,19 @@ def render_report(data: ReportInput, out_path: str | Path) -> Path:
         pl.Series("score", data.scores),
         pl.Series("flagged", [int(b) for b in data.flags]),
     )
+    show_contrib = _has_useful_contributions(data.contributions) and bool(data.feature_columns)
+    n_rows = 3 if show_contrib else 2
+    row_heights = [0.5, 0.3, 0.2] if show_contrib else [0.62, 0.38]
+    subplot_titles = ["Sensor values and labelled anomalies", "Anomaly score"]
+    if show_contrib:
+        subplot_titles.append("Mean abs. contribution per feature (flagged rows)")
     fig = make_subplots(
-        rows=2,
+        rows=n_rows,
         cols=1,
-        shared_xaxes=True,
-        vertical_spacing=0.12,
-        row_heights=[0.62, 0.38],
-        subplot_titles=("Sensor values and labelled anomalies", "Anomaly score"),
+        shared_xaxes=False,
+        vertical_spacing=0.10,
+        row_heights=row_heights,
+        subplot_titles=tuple(subplot_titles),
     )
 
     for col in data.value_columns:
@@ -113,20 +133,44 @@ def render_report(data: ReportInput, out_path: str | Path) -> Path:
             annotation_position="top left",
         )
     if data.calibration_end and data.evaluation_start:
-        fig.add_vrect(
-            x0=data.calibration_end,
-            x1=data.evaluation_start,
-            fillcolor="lightgray",
-            opacity=0.25,
-            line_width=0,
-            annotation_text="split",
-            annotation_position="top left",
+        for split_row in (1, 2):
+            fig.add_vrect(
+                x0=data.calibration_end,
+                x1=data.evaluation_start,
+                fillcolor="lightgray",
+                opacity=0.25,
+                line_width=0,
+                annotation_text="split" if split_row == 1 else "",
+                annotation_position="top left",
+                layer="below",
+                row=split_row,
+                col=1,
+            )
+
+    if show_contrib:
+        flagged_idx = [i for i, b in enumerate(data.flags) if b]
+        feats = data.feature_columns or []
+        means = [0.0] * len(feats)
+        if flagged_idx:
+            for j in range(len(feats)):
+                means[j] = sum(abs(data.contributions[i][j]) for i in flagged_idx) / len(flagged_idx)
+        fig.add_trace(
+            go.Bar(
+                x=feats,
+                y=means,
+                name="mean |contribution|",
+                marker={"color": "steelblue"},
+                showlegend=False,
+            ),
+            row=3,
+            col=1,
         )
 
     metric_text = "  ".join(f"{k}={v}" for k, v in data.metrics.items())
+    height = 820 if show_contrib else 720
     fig.update_layout(
         title=f"Tiny Anomaly Lab report - {data.detector_name}",
-        height=720,
+        height=height,
         template="simple_white",
         legend={"orientation": "h", "y": -0.18},
         annotations=[
@@ -146,7 +190,7 @@ def render_report(data: ReportInput, out_path: str | Path) -> Path:
             ),
         ],
     )
-    fig.update_xaxes(matches="x")
+    fig.update_xaxes(matches="x", row=2, col=1)
     html = fig.to_html(
         full_html=True,
         include_plotlyjs="cdn",

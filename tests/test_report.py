@@ -29,6 +29,14 @@ def _input():
     )
 
 
+def _input_with_contributions():
+    base = _input()
+    feats = ["temperature_resid", "pressure_resid"]
+    contributions = [[0.0, 0.0]] * 10
+    contributions[3] = [40.0, 0.5]
+    return base, feats, contributions
+
+
 def test_render_report_writes_self_contained_html(tmp_path):
     out = tmp_path / "report.html"
     path = render_report(_input(), out)
@@ -43,3 +51,24 @@ def test_render_report_creates_parent_directory(tmp_path):
     out = tmp_path / "nested" / "deep" / "report.html"
     render_report(_input(), out)
     assert out.exists()
+
+
+def test_render_report_omits_contribution_panel_for_isolation_forest(tmp_path):
+    out = tmp_path / "report.html"
+    render_report(_input(), out)
+    html = out.read_text(encoding="utf-8")
+    assert "Mean abs. contribution" not in html
+
+
+def test_render_report_adds_contribution_panel_when_available(tmp_path):
+    base, feats, contributions = _input_with_contributions()
+    out = tmp_path / "report.html"
+    render_report(
+        base.__class__(
+            **{**base.__dict__, "feature_columns": feats, "contributions": contributions}
+        ),
+        out,
+    )
+    html = out.read_text(encoding="utf-8")
+    assert "Mean abs. contribution" in html
+    assert "temperature_resid" in html

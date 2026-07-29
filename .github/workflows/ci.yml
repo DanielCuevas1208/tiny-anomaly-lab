@@ -34,6 +34,13 @@ jobs:
           python -m tiny_anomaly_lab --output ci_output
           test -f ci_output/report.html
           test -f ci_output/model_card.md
+          test -f ci_output/scores.csv
+          test -f ci_output/flagged_rows.csv
+      - name: Run the Mahalanobis detector demo
+        run: |
+          python -m tiny_anomaly_lab --detector mahalanobis --output ci_output_mah
+          test -f ci_output_mah/report.html
+          test -f ci_output_mah/flagged_rows.csv
 
       - name: Upload artifacts
         if: always()

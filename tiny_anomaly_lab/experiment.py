@@ -20,6 +20,7 @@ import polars as pl
 from tiny_anomaly_lab.data import load_bundled, load_csv
 from tiny_anomaly_lab.data import value_columns as _value_cols
 from tiny_anomaly_lab.evaluate import Metrics, calibration_threshold, evaluate
+from tiny_anomaly_lab.export import export_flagged_csv, export_scores_csv
 from tiny_anomaly_lab.features import FeatureSpec, build_features, feature_columns
 from tiny_anomaly_lab.model_card import CardInput, render_card
 from tiny_anomaly_lab.models import make_detector
@@ -57,8 +58,12 @@ class ExperimentResult:
     calibration_size: int
     threshold: float
     card: str
+    feature_columns: list[str]
+    contributions: list[list[float]] | None = None
     report_path: Path | None = None
     card_path: Path | None = None
+    scores_csv_path: Path | None = None
+    flagged_csv_path: Path | None = None
 
 
 def _timestamps(frame: pl.DataFrame, start: int, end: int) -> tuple[str, str]:
@@ -106,6 +111,8 @@ def run_experiment(
         )
     metrics = evaluate(y_eval, scores_all[cut:], threshold)
 
+    contrib_all = detector.explain_samples(X)
+
     flags = [False] * feats.height
     for i in range(cut, feats.height):
         flags[i] = bool(scores_all[i] > threshold)
@@ -134,6 +141,8 @@ def run_experiment(
 
     report_path = None
     card_path = None
+    scores_csv_path = None
+    flagged_csv_path = None
     if output_dir is not None:
         out = Path(output_dir)
         out.mkdir(parents=True, exist_ok=True)
@@ -149,8 +158,28 @@ def run_experiment(
             calibration_end=cal_end,
             evaluation_start=eval_start,
             threshold=threshold,
+            feature_columns=feat_cols,
+            contributions=contrib_all.tolist(),
         )
         report_path = render_report(report_input, out / "report.html")
+        scores_csv_path = export_scores_csv(
+            feats,
+            scores_all.tolist(),
+            flags,
+            contrib_all.tolist(),
+            feat_cols,
+            out / "scores.csv",
+        )
+        flagged_csv_path = export_flagged_csv(
+            feats,
+            scores_all.tolist(),
+            flags,
+            contrib_all.tolist(),
+            feat_cols,
+            vals,
+            threshold,
+            out / "flagged_rows.csv",
+        )
 
     return ExperimentResult(
         metrics=metrics,
@@ -160,6 +189,10 @@ def run_experiment(
         calibration_size=cut,
         threshold=threshold,
         card=card,
+        feature_columns=feat_cols,
+        contributions=contrib_all.tolist(),
         report_path=report_path,
         card_path=card_path,
+        scores_csv_path=scores_csv_path,
+        flagged_csv_path=flagged_csv_path,
     )

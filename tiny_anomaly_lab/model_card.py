@@ -50,7 +50,24 @@ LIMITATIONS = [
     "Isolation Forest scores shift when the random state or scikit-learn version changes.",
     "Causal rolling features lag true change points by the window length.",
     "The detector assumes the calibration window is close to normal operation.",
+    "Mahalanobis contributions are signed; correlated features can offset each other.",
 ]
+
+EXPLANATION_METHODS: dict[str, str] = {
+    "isolation_forest": (
+        "No native additive decomposition ships with the lab. The contribution "
+        "panel is omitted for this detector."
+    ),
+    "zscore_rule": (
+        "Per-feature contribution is the absolute standardised residual. The "
+        "largest value marks the feature that drove the row score."
+    ),
+    "mahalanobis": (
+        "Per-feature contribution equals deviation times precision-weighted "
+        "deviation. Row contributions sum to the squared Mahalanobis distance. "
+        "Negative values show features that offset the distance through correlation."
+    ),
+}
 
 
 def _table(rows: Iterable[tuple[str, str]]) -> str:
@@ -118,6 +135,13 @@ def render_card(card: CardInput) -> str:
         "## Metrics (evaluation window)",
         "",
         _table(metrics_rows),
+        "",
+        "## Local feature contribution",
+        "",
+        EXPLANATION_METHODS.get(
+            card.detector_name,
+            "This detector ships no per-feature contribution method.",
+        ),
         "",
         "## Intended use",
         "",

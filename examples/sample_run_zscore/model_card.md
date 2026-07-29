@@ -1,6 +1,6 @@
 # Model card: zscore_rule
 
-Generated: 2026-07-28 UTC.
+Generated: 2026-07-29 UTC.
 
 ## Overview
 
@@ -54,6 +54,10 @@ Derived features (8): temperature_resid, temperature_z, temperature_lag_1, tempe
 | true_positives | 3 |
 | false_positives | 1 |
 
+## Local feature contribution
+
+Per-feature contribution is the absolute standardised residual. The largest value marks the feature that drove the row score.
+
 ## Intended use
 
 Use this card to reproduce a leakage-safe anomaly experiment on small time-series datasets. Treat the output as a teaching and review artifact, not as a production control.
@@ -64,3 +68,4 @@ Use this card to reproduce a leakage-safe anomaly experiment on small time-serie
 - Isolation Forest scores shift when the random state or scikit-learn version changes.
 - Causal rolling features lag true change points by the window length.
 - The detector assumes the calibration window is close to normal operation.
+- Mahalanobis contributions are signed; correlated features can offset each other.

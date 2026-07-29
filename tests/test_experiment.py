@@ -40,11 +40,30 @@ def test_run_experiment_writes_artifacts(tmp_path):
     r = run_experiment(ExperimentConfig(), output_dir=out)
     assert r.report_path is not None and r.report_path.exists()
     assert r.card_path is not None and r.card_path.exists()
+    assert r.scores_csv_path is not None and r.scores_csv_path.exists()
+    assert r.flagged_csv_path is not None and r.flagged_csv_path.exists()
     html = r.report_path.read_text(encoding="utf-8")
     assert "Tiny Anomaly Lab report" in html
     card = r.card_path.read_text(encoding="utf-8")
     assert "Model card" in card
     assert "Leakage controls" in card
+    assert "Local feature contribution" in card
+
+
+def test_run_experiment_contributions_align_to_features():
+    cfg = ExperimentConfig()
+    r = run_experiment(cfg)
+    assert r.contributions is not None
+    assert len(r.contributions) == r.feature_frame.height
+    assert all(len(row) == len(r.feature_columns) for row in r.contributions)
+
+
+def test_run_experiment_mahalanobis_is_deterministic():
+    cfg = ExperimentConfig(detector="mahalanobis")
+    a = run_experiment(cfg)
+    b = run_experiment(cfg)
+    assert a.scores == b.scores
+    assert a.metrics.as_dict() == b.metrics.as_dict()
 
 
 def test_run_experiment_rejects_bad_fraction():

@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from tiny_anomaly_lab.model_card import CardInput, render_card
 
 
@@ -42,3 +44,9 @@ def test_render_card_markdown_tables():
     text = render_card(_card())
     assert "| Field | Value |" in text
     assert "| --- | --- |" in text
+
+
+def test_render_card_includes_explanation_method():
+    for detector in ("isolation_forest", "zscore_rule", "mahalanobis"):
+        card_text = render_card(replace(_card(), detector_name=detector))
+        assert "Local feature contribution" in card_text
