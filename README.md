@@ -1,10 +1,10 @@
 # Tiny Anomaly Lab
 
-An explainable anomaly-detection workbench for small time-series datasets.
+Tiny Anomaly Lab is an anomaly-detection workbench for small time-series data.
 
-It runs one leakage-safe experiment on bundled data and writes a reproducible
-interactive report. The lab shows feature pipelines, evaluation without leakage,
-model cards, per-feature contributions and interactive visualization.
+It runs one experiment on bundled data and writes a reproducible interactive
+report. The lab shows the feature pipeline, leakage-safe evaluation, model
+cards, feature contributions, and an interactive chart.
 
 ## Scope
 
@@ -36,10 +36,10 @@ secret or network call is needed for the demo or for the tests.
 | `experiment.py` | Runs one experiment from start to finish. |
 | `__main__.py` | Exposes the command line interface. |
 
-The experiment pulls these modules into one pipeline. The data step loads the
-CSV. The feature step adds causal rows. The split step cuts by time. The model
-step fits the detector and the contribution method. The evaluate step scores
-and flags rows. The report and export steps write the artifacts.
+The experiment runs these modules in one pipeline. The data step loads the CSV.
+The feature step adds causal rows. The split step divides rows by time. The
+model step fits the detector and contribution method. The evaluate step scores
+and flags rows. The report and export steps write the output files.
 
 ## Leakage-safety model
 
@@ -47,7 +47,7 @@ The detector is fit on the calibration window only. The scaler is fit on the
 calibration window only. The threshold comes from calibration scores, not from
 evaluation labels. All features use past and current rows only.
 
-Each feature at row `t` uses values at rows strictly before `t` or equal to `t`.
+Each feature at row `t` uses values from row `t` or earlier rows.
 Rolling means and standard deviations run on a shifted series, so a score at
 `t` could have been produced live at time `t`.
 
