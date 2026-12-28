@@ -1,10 +1,10 @@
 # Tiny Anomaly Lab
 
-Tiny Anomaly Lab is an anomaly-detection workbench for small time-series data.
+Compare anomaly detectors on a small, labeled time series. The bundled experiment produces a chart and model cards, and shows which sensor readings contributed to each alert.
 
-It runs one experiment on bundled data and writes a reproducible interactive
-report. The lab shows the feature pipeline, leakage-safe evaluation, model
-cards, feature contributions, and an interactive chart.
+[Install](#install) · [Quick start](#quick-start) · [Tests](#tests) · [Limitations](#limitations)
+
+[Development plan and acceptance checks](DIRECTION.md)
 
 ## Scope
 
